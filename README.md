@@ -24,18 +24,16 @@ The screenshots below show BANG IPTV running on Windows. The interface may diffe
 
 ## Download
 
-**Windows installer (v4.1 Beta 4):** [Download BANG IPTV Setup for Windows x64](https://github.com/sacuar/MyIPTV/releases/download/v4.1.0-beta.4/BANG_IPTV_4.1_Beta4_Setup_x64.exe) · [Release notes and SHA-256 checksums](https://github.com/sacuar/MyIPTV/releases/tag/v4.1.0-beta.4). The installer includes a private VLC runtime, colourful setup wizard, Start menu shortcut and uninstaller. No separate VLC or Python installation is required. Older portable builds below still require VLC. See [VLC runtime notices](docs/VLC-RUNTIME.md).
+**Recommended Windows installer — BANG IPTV v4.1 Beta 4:** [Download the Windows x64 setup](https://github.com/sacuar/MyIPTV/releases/download/v4.1.0-beta.4/BANG_IPTV_4.1_Beta4_Setup_x64.exe) · [Release notes and SHA-256 checksums](https://github.com/sacuar/MyIPTV/releases/tag/v4.1.0-beta.4). This installer bundles a private VLC 3.0.23 runtime, colourful setup wizard, Start menu shortcut and uninstaller. No separate VLC or Python installation is required. Beta 4 passed the automated Windows build, bundled-VLC startup test, installer test, installed-app smoke test and uninstall test. Real TV-stream playback still needs testing on your PC. See [VLC runtime notices](docs/VLC-RUNTIME.md).
+
+**Withdrawn:** v4.1 Beta 3 failed to start on Windows and is no longer a recommended download. Use Beta 4 instead.
 
 
-| Version | Download | Status |
+| Release | Download | Status |
 |---|---|---|
-| **BANG IPTV v4.1 Beta 3** | **[Download emerald-icon EXE](https://github.com/sacuar/MyIPTV/releases/download/v4.1.0-beta.3/BANG_IPTV_v4_1_emerald.exe)** | Latest beta; approved icon in EXE and app |
-| BANG IPTV v4.1 Beta 2 | [Previous stability build](https://github.com/sacuar/MyIPTV/releases/download/v4.1.0-beta.2/BANG_IPTV_v4_1_stability.exe) | Previous beta, preserved |
-| BANG IPTV v4.1 Beta 1 | [Earlier v4.1 EXE](https://github.com/sacuar/MyIPTV/releases/download/v4.1.0-beta.1/BANG_IPTV_v4_1.exe) | Previous beta, preserved |
-| BANG IPTV v4.0 Beta 1 | [Earlier v4 EXE](https://github.com/sacuar/MyIPTV/releases/download/v4.0.0-beta.1/BANG_IPTV_v4.exe) | Previous beta, preserved |
-| **Original BANG IPTV** | [Download original stable version (31 MB)](https://github.com/sacuar/MyIPTV/releases/download/BANG_IPTV_Player_PRO/BANG_IPTV_Pro.exe) | August 2026 release; preserved unchanged |
+| **BANG IPTV v4.1 Beta 4** | **[Download Windows installer](https://github.com/sacuar/MyIPTV/releases/download/v4.1.0-beta.4/BANG_IPTV_4.1_Beta4_Setup_x64.exe)** | **Recommended.** Automated install, VLC startup, app smoke and uninstall tests passed |
 
-The latest v4.1 beta is a separate application build. It does **not** replace the original stable release or previous betas. [View all releases](https://github.com/sacuar/MyIPTV/releases).
+Older builds are archived for reference and rollback, not recommended for new installations. Beta 3 has been withdrawn after failing to start on Windows. [View release archive](https://github.com/sacuar/MyIPTV/releases).
 
 ## Features
 
@@ -54,12 +52,12 @@ Broken-link detection and alternative stream searches are best-effort. A playlis
 
 ## Getting started
 
-1. Install [VLC Media Player](https://www.videolan.org/vlc/) for Windows.
-2. Download [BANG IPTV v4.1 Beta 3](https://github.com/sacuar/MyIPTV/releases/download/v4.1.0-beta.3/BANG_IPTV_v4_1_emerald.exe), or choose an older release above.
-3. Open the EXE. In v4, the saved playlist loads automatically.
+1. Download and run the [BANG IPTV v4.1 Beta 4 Windows installer](https://github.com/sacuar/MyIPTV/releases/download/v4.1.0-beta.4/BANG_IPTV_4.1_Beta4_Setup_x64.exe).
+2. Follow the setup wizard. VLC is bundled privately; you do not need to install VLC separately.
+3. Launch **BANG IPTV** from the Start menu. In v4, the saved playlist loads automatically.
 4. Select a channel and double-click to watch. Use **Refresh** to update the source playlist and **Hide dead** to filter unavailable links. Use **Open file** to load your local `all.m3u8` or another M3U playlist.
 
-Python is **not** required to run the EXE. The current beta is built and verified through GitHub's Windows build checks and automated tests. Real stream playback and replacement quality still need validation on your own computer; no source can guarantee every URL will remain available.
+Python and a separate VLC installation are **not** required for Beta 4. Its Windows installer, bundled VLC startup, installed-app smoke test and uninstaller passed automated GitHub Actions checks. Actual channel playback and stream availability still need validation on your own computer; no source can guarantee every URL will remain available.
 
 ## More downloads and playlists
 
