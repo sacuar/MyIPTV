@@ -35,7 +35,7 @@ from collections import deque
 from stream_reliability import HealthBook, ordered_alternatives, confirm_probe
 
 APP_NAME = "BANG IPTV"
-APP_VERSION = "4.1 Beta 3"
+APP_VERSION = "4.1 Beta 4"
 
 
 def resource_path(relative):
@@ -69,19 +69,30 @@ def _prepare_vlc():
     global _VLC_DLL_HANDLE
     if sys.platform != "win32":
         return
-    for root in (os.environ.get("PROGRAMFILES", r"C:\\Program Files"),
-                 os.environ.get("PROGRAMFILES(X86)", r"C:\\Program Files (x86)")):
-        folder = Path(root) / "VideoLAN" / "VLC"
+    private = (Path(sys.executable).resolve().parent if getattr(sys, "frozen", False)
+               else Path(__file__).resolve().parent) / "vlc"
+    candidates = [private]
+    if not private.exists():
+        candidates.extend(Path(os.environ.get(k, d)) / "VideoLAN" / "VLC"
+                          for k, d in (("PROGRAMFILES", r"C:\Program Files"),
+                                       ("PROGRAMFILES(X86)", r"C:\Program Files (x86)")))
+    for folder in candidates:
         lib = folder / "libvlc.dll"
-        if lib.exists():
-            os.environ.setdefault("PYTHON_VLC_LIB_PATH", str(lib))
-            os.environ.setdefault("PYTHON_VLC_MODULE_PATH", str(folder / "plugins"))
+        if lib.is_file() and (folder / "libvlccore.dll").is_file() and (folder / "plugins").is_dir():
+            os.environ["PYTHON_VLC_LIB_PATH"] = str(lib)
+            os.environ["PYTHON_VLC_MODULE_PATH"] = str(folder / "plugins")
+            os.environ["VLC_PLUGIN_PATH"] = str(folder / "plugins")
             if hasattr(os, "add_dll_directory"):
                 _VLC_DLL_HANDLE = os.add_dll_directory(str(folder))
             break
 
-_prepare_vlc()
-vlc = _ensure("vlc", "python-vlc")
+_VLC_STARTUP_ERROR = None
+try:
+    _prepare_vlc()
+    vlc = _ensure("vlc", "python-vlc")
+except Exception as exc:
+    vlc = None
+    _VLC_STARTUP_ERROR = str(exc)
 PIL_OK = False
 ImageTk = None
 if _ensure("PIL", "pillow"):
@@ -656,7 +667,7 @@ class IPTVPro:
         self.root.title(f"🎬 {APP_NAME} v{APP_VERSION}")
         self.root.geometry("1400x900")
         self.root.minsize(1100, 700)
-        self.root.configure(bg="#101318")
+        self.root.configure(bg="#101C29")
         self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
         self.is_closing = False
         self.is_authenticated = False
@@ -812,30 +823,30 @@ class IPTVPro:
             st.theme_use("clam")
         except Exception:
             pass
-        bg, fg = "#1C2430", "#ffffff"
+        bg, fg = "#192E3B", "#ffffff"
         st.configure("Ch.Treeview", background=bg, fieldbackground=bg, foreground=fg, rowheight=self.ROW_H,
                      borderwidth=0, font=("Segoe UI", 10))
-        st.map("Ch.Treeview", background=[("selected", "#31567D")], foreground=[("selected", "#ffffff")])
-        st.configure("Ch.Treeview.Heading", background="#253144", foreground="#CFD8E7", relief="flat",
+        st.map("Ch.Treeview", background=[("selected", "#176C70")], foreground=[("selected", "#ffffff")])
+        st.configure("Ch.Treeview.Heading", background="#23475A", foreground="#CFD8E7", relief="flat",
                      font=("Segoe UI", 9, "bold"))
-        st.map("Ch.Treeview.Heading", background=[("active", "#34465E")])
-        st.configure("TNotebook", background="#101318", borderwidth=0)
-        st.configure("TNotebook.Tab", background="#1C2430", foreground="#cccccc", padding=(14, 6))
-        st.map("TNotebook.Tab", background=[("selected", "#8AB4F8")], foreground=[("selected", "#ffffff")])
-        st.configure("TFrame", background="#101318")
-        st.configure("TCombobox", fieldbackground="#1C2430", background="#304055", foreground="#ffffff",
+        st.map("Ch.Treeview.Heading", background=[("active", "#32677A")])
+        st.configure("TNotebook", background="#101C29", borderwidth=0)
+        st.configure("TNotebook.Tab", background="#192E3B", foreground="#cccccc", padding=(14, 6))
+        st.map("TNotebook.Tab", background=[("selected", "#72E1C2")], foreground=[("selected", "#ffffff")])
+        st.configure("TFrame", background="#101C29")
+        st.configure("TCombobox", fieldbackground="#192E3B", background="#2D566B", foreground="#ffffff",
                      arrowcolor="#ffffff")
-        st.map("TCombobox", fieldbackground=[("readonly", "#1C2430")], foreground=[("readonly", "#ffffff")])
-        self.root.option_add("*TCombobox*Listbox.background", "#1C2430")
+        st.map("TCombobox", fieldbackground=[("readonly", "#192E3B")], foreground=[("readonly", "#ffffff")])
+        self.root.option_add("*TCombobox*Listbox.background", "#192E3B")
         self.root.option_add("*TCombobox*Listbox.foreground", "#ffffff")
-        self.root.option_add("*TCombobox*Listbox.selectBackground", "#8AB4F8")
+        self.root.option_add("*TCombobox*Listbox.selectBackground", "#72E1C2")
 
     # ---------------------------------------------------------------- UI
     def setup_ui(self):
         # The video container lives directly under root so it can be moved to full screen
         # without re-embedding VLC. It is positioned over `video_slot` with place(in_=...).
         self.video_container = tk.Frame(self.root, bg="#000000")
-        self.main_frame = tk.Frame(self.root, bg="#101318")
+        self.main_frame = tk.Frame(self.root, bg="#101C29")
         self.setup_status_bar()
         self.main_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
         self.setup_top_bar(self.main_frame)
@@ -845,25 +856,25 @@ class IPTVPro:
         self.root.after(200, self.place_video)
 
     def setup_status_bar(self):
-        self.status = tk.Label(self.root, text="Ready", font=("Segoe UI", 9), fg="#A1ACBC", bg="#1C2430",
+        self.status = tk.Label(self.root, text="Ready", font=("Segoe UI", 9), fg="#A1ACBC", bg="#192E3B",
                                anchor=tk.W, padx=10)
         self.status.pack(side=tk.BOTTOM, fill=tk.X)
 
     def btn(self, parent, text, cmd, fg="#ffffff", **kw):
         kw.setdefault("font", ("Segoe UI", 10))
         kw.setdefault("highlightthickness", 0)
-        b = tk.Button(parent, text=text, command=cmd, bg="#1C2430", fg=fg, bd=0, activebackground="#304055",
+        b = tk.Button(parent, text=text, command=cmd, bg="#192E3B", fg=fg, bd=0, activebackground="#2D566B",
                       activeforeground=fg, cursor="hand2", **kw)
-        b.bind("<Enter>", lambda e: b.config(bg="#304055"))
-        b.bind("<Leave>", lambda e: b.config(bg="#1C2430"))
+        b.bind("<Enter>", lambda e: b.config(bg="#2D566B"))
+        b.bind("<Leave>", lambda e: b.config(bg="#192E3B"))
         return b
 
     def setup_top_bar(self, parent):
-        top = tk.Frame(parent, bg="#101318")
+        top = tk.Frame(parent, bg="#101C29")
         top.pack(fill=tk.X, pady=(0, 8))
-        header = tk.Frame(top, bg="#101318")
+        header = tk.Frame(top, bg="#101C29")
         header.pack(fill=tk.X, pady=(0, 8))
-        actions = tk.Frame(top, bg="#101318")
+        actions = tk.Frame(top, bg="#101C29")
         actions.pack(fill=tk.X)
         # Display the same approved emerald icon used on the EXE and README.
         if PIL_OK and ImageTk is not None:
@@ -872,14 +883,14 @@ class IPTVPro:
                 with Image.open(icon_file) as artwork:
                     small_icon = artwork.convert("RGBA").resize((36, 36), Image.Resampling.LANCZOS)
                 self._header_icon = ImageTk.PhotoImage(small_icon)
-                tk.Label(header, image=self._header_icon, bg="#101318").pack(
+                tk.Label(header, image=self._header_icon, bg="#101C29").pack(
                     side=tk.LEFT, padx=(5, 3))
             except (OSError, ValueError, RuntimeError, tk.TclError):
                 pass
-        tk.Label(header, text="BANG IPTV", font=("Segoe UI", 18, "bold"), fg="#8AB4F8", bg="#101318").pack(
+        tk.Label(header, text="BANG IPTV", font=("Segoe UI", 18, "bold"), fg="#72E1C2", bg="#101C29").pack(
             side=tk.LEFT, padx=5)
 
-        tk.Label(actions, text="Source:", font=("Segoe UI", 10), fg="#A1ACBC", bg="#101318").pack(side=tk.LEFT, padx=(15, 3))
+        tk.Label(actions, text="Source:", font=("Segoe UI", 10), fg="#A1ACBC", bg="#101C29").pack(side=tk.LEFT, padx=(15, 3))
         self.source_var = tk.StringVar(value=self.settings.get("last_source"))
         self.source_menu = ttk.Combobox(actions, textvariable=self.source_var, values=list(self.all_sources().keys()),
                                         width=28, state="readonly")
@@ -892,33 +903,33 @@ class IPTVPro:
         self.btn(actions, "Add URL", self.add_custom_source, padx=8, pady=4).pack(side=tk.LEFT, padx=2)
         self.btn(actions, "Open file", self.open_m3u_file, padx=8, pady=4).pack(side=tk.LEFT, padx=2)
         self.btn(actions, "Repair", self.fix_all_dead, padx=8, pady=4).pack(side=tk.LEFT, padx=2)
-        self.link_btn = self.btn(actions, "🔒 Links Hidden", self.toggle_link_visibility, fg="#8AB4F8", padx=10, pady=4)
+        self.link_btn = self.btn(actions, "🔒 Links Hidden", self.toggle_link_visibility, fg="#72E1C2", padx=10, pady=4)
         self.link_btn.pack(side=tk.LEFT, padx=2)
 
-        right = tk.Frame(header, bg="#101318")
+        right = tk.Frame(header, bg="#101C29")
         right.pack(side=tk.RIGHT)
         self.live_var = tk.BooleanVar(value=self.settings.get("live_update", True))
         tk.Checkbutton(right, text="Live update every", variable=self.live_var, command=self.on_live_toggle,
-                       bg="#101318", fg="#CFD8E7", selectcolor="#1C2430", activebackground="#101318",
+                       bg="#101C29", fg="#CFD8E7", selectcolor="#192E3B", activebackground="#101C29",
                        activeforeground="#ffffff").pack(side=tk.LEFT)
         self.refresh_var = tk.StringVar(value=str(self.settings.get("refresh_minutes", 30)))
         cb = ttk.Combobox(right, textvariable=self.refresh_var, values=["5", "10", "15", "30", "60", "120"], width=4,
                           state="readonly")
         cb.pack(side=tk.LEFT)
         cb.bind("<<ComboboxSelected>>", self.on_live_toggle)
-        tk.Label(right, text="min", fg="#CFD8E7", bg="#101318").pack(side=tk.LEFT, padx=(2, 8))
+        tk.Label(right, text="min", fg="#CFD8E7", bg="#101C29").pack(side=tk.LEFT, padx=(2, 8))
         self.fix_var = tk.BooleanVar(value=self.settings.get("auto_fix", True))
         tk.Checkbutton(right, text="Auto-fix links", variable=self.fix_var, command=self.on_live_toggle,
-                       bg="#101318", fg="#CFD8E7", selectcolor="#1C2430", activebackground="#101318",
+                       bg="#101C29", fg="#CFD8E7", selectcolor="#192E3B", activebackground="#101C29",
                        activeforeground="#ffffff").pack(side=tk.LEFT)
 
-        info = tk.Frame(parent, bg="#101318")
+        info = tk.Frame(parent, bg="#101C29")
         info.pack(fill=tk.X, pady=(0, 4))
-        self.source_status = tk.Label(info, text="", font=("Segoe UI", 9), fg="#A1ACBC", bg="#101318")
+        self.source_status = tk.Label(info, text="", font=("Segoe UI", 9), fg="#A1ACBC", bg="#101C29")
         self.source_status.pack(side=tk.LEFT, padx=5)
-        self.update_label = tk.Label(info, text="", font=("Segoe UI", 9), fg="#A1ACBC", bg="#101318")
+        self.update_label = tk.Label(info, text="", font=("Segoe UI", 9), fg="#A1ACBC", bg="#101C29")
         self.update_label.pack(side=tk.LEFT, padx=10)
-        self.link_count_label = tk.Label(info, text="", font=("Segoe UI", 9), fg="#A1ACBC", bg="#101318")
+        self.link_count_label = tk.Label(info, text="", font=("Segoe UI", 9), fg="#A1ACBC", bg="#101C29")
         self.link_count_label.pack(side=tk.RIGHT, padx=5)
 
     def setup_tabs(self, parent):
@@ -939,28 +950,28 @@ class IPTVPro:
 
     # ---- IPTV tab
     def setup_iptv_tab(self, parent):
-        left = tk.Frame(parent, bg="#101318", width=430)
+        left = tk.Frame(parent, bg="#101C29", width=430)
         left.pack(side=tk.LEFT, fill=tk.BOTH, padx=(0, 10))
         left.pack_propagate(False)
         self.setup_channel_list(left)
-        right = tk.Frame(parent, bg="#101318")
+        right = tk.Frame(parent, bg="#101C29")
         right.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True)
         self.setup_player(right)
 
     def setup_channel_list(self, parent):
-        h = tk.Frame(parent, bg="#101318")
+        h = tk.Frame(parent, bg="#101C29")
         h.pack(fill=tk.X, pady=(0, 4))
-        self.channel_count = tk.Label(h, text="📺 0 channels", font=("Segoe UI", 11), fg="#A1ACBC", bg="#101318")
+        self.channel_count = tk.Label(h, text="📺 0 channels", font=("Segoe UI", 11), fg="#A1ACBC", bg="#101C29")
         self.channel_count.pack(side=tk.LEFT)
-        tk.Label(h, text="Sort:", font=("Segoe UI", 9), fg="#A1ACBC", bg="#101318").pack(side=tk.LEFT, padx=(12, 2))
+        tk.Label(h, text="Sort:", font=("Segoe UI", 9), fg="#A1ACBC", bg="#101C29").pack(side=tk.LEFT, padx=(12, 2))
         self.sort_var = tk.StringVar(value=self.settings.get("sort", "Name (A→Z)"))
         sm = ttk.Combobox(h, textvariable=self.sort_var, values=SORT_MODES, width=17, state="readonly")
         sm.pack(side=tk.LEFT)
         sm.bind("<<ComboboxSelected>>", self.on_sort_change)
 
-        f2 = tk.Frame(parent, bg="#101318")
+        f2 = tk.Frame(parent, bg="#101C29")
         f2.pack(fill=tk.X, pady=(0, 4))
-        tk.Label(f2, text="Category:", font=("Segoe UI", 9), fg="#A1ACBC", bg="#101318").pack(side=tk.LEFT)
+        tk.Label(f2, text="Category:", font=("Segoe UI", 9), fg="#A1ACBC", bg="#101C29").pack(side=tk.LEFT)
         self.category_var = tk.StringVar(value="All")
         self.category_menu = ttk.Combobox(f2, textvariable=self.category_var, values=["All"], width=16, state="readonly")
         self.category_menu.pack(side=tk.LEFT, padx=3)
@@ -970,14 +981,14 @@ class IPTVPro:
         stf.pack(side=tk.LEFT, padx=3)
         stf.bind("<<ComboboxSelected>>", self.on_status_filter)
         self.pin_var = tk.BooleanVar(value=self.settings.get("pin_favs", True))
-        tk.Checkbutton(f2, text="★ on top", variable=self.pin_var, command=self.on_sort_change, bg="#101318",
-                       fg="#CFD8E7", selectcolor="#1C2430", activebackground="#101318",
+        tk.Checkbutton(f2, text="★ on top", variable=self.pin_var, command=self.on_sort_change, bg="#101C29",
+                       fg="#CFD8E7", selectcolor="#192E3B", activebackground="#101C29",
                        activeforeground="#ffffff").pack(side=tk.LEFT, padx=4)
 
-        quality_row = tk.Frame(parent, bg="#101318")
+        quality_row = tk.Frame(parent, bg="#101C29")
         quality_row.pack(fill=tk.X, pady=(0, 4))
         tk.Label(quality_row, text="Playback preference:", font=("Segoe UI", 9),
-                 fg="#CFD8E7", bg="#101318").pack(side=tk.LEFT)
+                 fg="#CFD8E7", bg="#101C29").pack(side=tk.LEFT)
         self.quality_var = tk.StringVar(
             value=self.settings.get("quality_preference", "Balanced"))
         quality_menu = ttk.Combobox(
@@ -987,7 +998,7 @@ class IPTVPro:
         quality_menu.pack(side=tk.LEFT, padx=(8, 0))
         quality_menu.bind("<<ComboboxSelected>>", self.on_live_toggle)
 
-        self.search_entry = tk.Entry(parent, font=("Segoe UI", 10), bg="#1C2430", fg="#666666", bd=0,
+        self.search_entry = tk.Entry(parent, font=("Segoe UI", 10), bg="#192E3B", fg="#666666", bd=0,
                                      insertbackground="#ffffff")
         self.search_entry.pack(fill=tk.X, ipady=6, pady=(0, 4))
         self.search_entry.insert(0, "🔍 Search channels...")
@@ -995,7 +1006,7 @@ class IPTVPro:
         self.search_entry.bind("<FocusOut>", self.on_search_blur)
         self.search_entry.bind("<KeyRelease>", self.on_search)
 
-        lf = tk.Frame(parent, bg="#101318")
+        lf = tk.Frame(parent, bg="#101C29")
         lf.pack(fill=tk.BOTH, expand=True)
         self.tree = ttk.Treeview(lf, style="Ch.Treeview", columns=("cat", "st"), selectmode="browse")
         self.tree.heading("#0", text="Channel ▲", anchor="w", command=lambda: self.header_sort("name"))
@@ -1005,8 +1016,8 @@ class IPTVPro:
         self.tree.column("cat", width=95, stretch=False)
         self.tree.column("st", width=34, stretch=False, anchor="center")
         sb = tk.Scrollbar(lf, orient=tk.VERTICAL, command=self.tree.yview,
-                          width=16, bg="#8AB4F8", activebackground="#AFC8F2",
-                          troughcolor="#1C2430", highlightthickness=0, bd=0)
+                          width=16, bg="#72E1C2", activebackground="#AFC8F2",
+                          troughcolor="#192E3B", highlightthickness=0, bd=0)
         # Keep the vertical scrollbar attached to the channel list at all times.
         self.channel_scrollbar = sb
         self.tree.configure(yscrollcommand=lambda a, b: (sb.set(a, b), self.schedule_logo_load()))
@@ -1018,48 +1029,48 @@ class IPTVPro:
         self.tree.bind("<Configure>", lambda e: self.schedule_logo_load())
 
         self.loading_label = tk.Label(parent, text="⏳ Loading channels...", font=("Segoe UI", 12), fg="#A1ACBC",
-                                      bg="#101318")
+                                      bg="#101C29")
 
     # ---- player
     def setup_player(self, parent):
         self.video_slot = tk.Frame(parent, bg="#000000", relief=tk.SUNKEN, bd=2)
         self.video_slot.pack(fill=tk.BOTH, expand=True, pady=(0, 10))
 
-        now = tk.Frame(parent, bg="#101318")
+        now = tk.Frame(parent, bg="#101C29")
         now.pack(fill=tk.X, pady=5)
-        self.now_logo = tk.Label(now, bg="#101318")
+        self.now_logo = tk.Label(now, bg="#101C29")
         self.now_logo.pack(side=tk.LEFT, padx=(0, 8))
-        self.now_playing = tk.Label(now, text="📺 Ready", font=("Segoe UI", 12), fg="#A1ACBC", bg="#101318")
+        self.now_playing = tk.Label(now, text="📺 Ready", font=("Segoe UI", 12), fg="#A1ACBC", bg="#101C29")
         self.now_playing.pack(side=tk.LEFT)
-        self.live_badge = tk.Label(now, text="", font=("Segoe UI", 9, "bold"), fg="#ffffff", bg="#101318", padx=6)
+        self.live_badge = tk.Label(now, text="", font=("Segoe UI", 9, "bold"), fg="#ffffff", bg="#101C29", padx=6)
         self.live_badge.pack(side=tk.LEFT, padx=8)
         self.fav_btn = self.btn(now, "☆", self.toggle_favorite, fg="#A1ACBC", font=("Segoe UI", 14), padx=8)
         self.fav_btn.pack(side=tk.RIGHT)
         self.fix_btn = self.btn(now, "🔧 Fix link", self.fix_current, padx=8, pady=3)
         self.fix_btn.pack(side=tk.RIGHT, padx=6)
 
-        controls = tk.Frame(parent, bg="#101318")
+        controls = tk.Frame(parent, bg="#101C29")
         controls.pack(fill=tk.X)
-        seek = tk.Frame(controls, bg="#101318")
+        seek = tk.Frame(controls, bg="#101C29")
         seek.pack(fill=tk.X, pady=(0, 6))
-        self.time_label = tk.Label(seek, text="00:00 / 00:00", font=("Segoe UI", 10), fg="#A1ACBC", bg="#101318")
+        self.time_label = tk.Label(seek, text="00:00 / 00:00", font=("Segoe UI", 10), fg="#A1ACBC", bg="#101C29")
         self.time_label.pack(side=tk.LEFT)
-        self.seek_bar = tk.Scale(seek, from_=0, to=1000, orient=tk.HORIZONTAL, showvalue=False, bg="#101318",
-                                 fg="#8AB4F8", highlightthickness=0, troughcolor="#304055", sliderlength=14)
+        self.seek_bar = tk.Scale(seek, from_=0, to=1000, orient=tk.HORIZONTAL, showvalue=False, bg="#101C29",
+                                 fg="#72E1C2", highlightthickness=0, troughcolor="#2D566B", sliderlength=14)
         self.seek_bar.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=8)
         self.seek_bar.bind("<ButtonPress-1>", lambda e: setattr(self, "seeking", True))
         self.seek_bar.bind("<ButtonRelease-1>", self.seek_to)
-        vf = tk.Frame(seek, bg="#101318")
+        vf = tk.Frame(seek, bg="#101C29")
         vf.pack(side=tk.RIGHT)
-        self.vol_icon = tk.Label(vf, text="🔊", font=("Segoe UI", 10), fg="#A1ACBC", bg="#101318")
+        self.vol_icon = tk.Label(vf, text="🔊", font=("Segoe UI", 10), fg="#A1ACBC", bg="#101C29")
         self.vol_icon.pack(side=tk.LEFT)
-        self.vol_bar = tk.Scale(vf, from_=0, to=100, orient=tk.HORIZONTAL, showvalue=False, bg="#101318", fg="#8AB4F8",
-                                highlightthickness=0, troughcolor="#304055", sliderlength=14, length=80,
+        self.vol_bar = tk.Scale(vf, from_=0, to=100, orient=tk.HORIZONTAL, showvalue=False, bg="#101C29", fg="#72E1C2",
+                                highlightthickness=0, troughcolor="#2D566B", sliderlength=14, length=80,
                                 command=lambda v: self.set_volume())
         self.vol_bar.set(self.settings.get("volume", 70))
         self.vol_bar.pack(side=tk.LEFT, padx=5)
 
-        bf = tk.Frame(controls, bg="#101318")
+        bf = tk.Frame(controls, bg="#101C29")
         bf.pack(pady=6)
         for text, cmd in (("⏮", self.prev_channel), ("⏪", lambda: self.seek_by(-10)), ("▶", self.play_pause),
                           ("⏩", lambda: self.seek_by(10)), ("⏭", self.next_channel), ("⏹", self.stop),
@@ -1070,7 +1081,7 @@ class IPTVPro:
                 self.play_btn = b
         tk.Label(parent, text="Space: Play/Pause  |  F or double-click video: Fullscreen  |  PgUp/PgDn: Channel  |  "
                               "↑ ↓: Volume  |  M: Mute  |  Ctrl+L: Links  |  Ctrl+F: Search",
-                 font=("Segoe UI", 8), fg="#555555", bg="#101318").pack(pady=4)
+                 font=("Segoe UI", 8), fg="#555555", bg="#101C29").pack(pady=4)
 
     def build_video_container(self):
         c = self.video_container
@@ -1090,10 +1101,10 @@ class IPTVPro:
         for text, cmd in (("⛶ Exit", self.exit_fullscreen), ("⏭", self.next_channel), ("⏹", self.stop),
                           ("🔇", self.toggle_mute), ("⏮", self.prev_channel)):
             b = tk.Button(self.fs_bar, text=text, command=cmd, bg="#111111", fg="#ffffff", bd=0, padx=10,
-                          font=("Segoe UI", 13), cursor="hand2", activebackground="#34465E", activeforeground="#fff")
+                          font=("Segoe UI", 13), cursor="hand2", activebackground="#32677A", activeforeground="#fff")
             b.pack(side=tk.RIGHT, padx=2)
         self.fs_play = tk.Button(self.fs_bar, text="⏸", command=self.play_pause, bg="#111111", fg="#ffffff", bd=0,
-                                 padx=12, font=("Segoe UI", 16), cursor="hand2", activebackground="#34465E",
+                                 padx=12, font=("Segoe UI", 16), cursor="hand2", activebackground="#32677A",
                                  activeforeground="#fff")
         self.fs_play.pack(side=tk.RIGHT, padx=2)
         self.fs_hide_job = None
@@ -1119,25 +1130,25 @@ class IPTVPro:
 
     # ---- search tab (as in v3)
     def setup_search_tab(self, parent):
-        sf = tk.Frame(parent, bg="#101318")
+        sf = tk.Frame(parent, bg="#101C29")
         sf.pack(fill=tk.X, pady=10)
-        tk.Label(sf, text="🔍 Search Videos:", font=("Segoe UI", 12), fg="#ffffff", bg="#101318").pack(side=tk.LEFT, padx=10)
-        self.video_search_entry = tk.Entry(sf, font=("Segoe UI", 11), bg="#1C2430", fg="#ffffff", bd=0,
+        tk.Label(sf, text="🔍 Search Videos:", font=("Segoe UI", 12), fg="#ffffff", bg="#101C29").pack(side=tk.LEFT, padx=10)
+        self.video_search_entry = tk.Entry(sf, font=("Segoe UI", 11), bg="#192E3B", fg="#ffffff", bd=0,
                                            insertbackground="#ffffff", width=40)
         self.video_search_entry.pack(side=tk.LEFT, padx=10, ipady=6)
         self.video_search_entry.bind("<Return>", self.perform_video_search)
         self.btn(sf, "🔍 Search", self.perform_video_search, padx=15, pady=5).pack(side=tk.LEFT, padx=5)
-        s2 = tk.Frame(parent, bg="#101318")
+        s2 = tk.Frame(parent, bg="#101C29")
         s2.pack(fill=tk.X, pady=5)
-        tk.Label(s2, text="Source:", font=("Segoe UI", 10), fg="#A1ACBC", bg="#101318").pack(side=tk.LEFT, padx=10)
+        tk.Label(s2, text="Source:", font=("Segoe UI", 10), fg="#A1ACBC", bg="#101C29").pack(side=tk.LEFT, padx=10)
         self.video_source_var = tk.StringVar(value="All")
         sm = ttk.Combobox(s2, textvariable=self.video_source_var, values=["All"] + list(VIDEO_SOURCES.keys()),
                           width=15, state="readonly")
         sm.pack(side=tk.LEFT, padx=5)
         sm.bind("<<ComboboxSelected>>", self.perform_video_search)
-        rf = tk.Frame(parent, bg="#101318")
+        rf = tk.Frame(parent, bg="#101C29")
         rf.pack(fill=tk.BOTH, expand=True, pady=10)
-        self.video_results_listbox = tk.Listbox(rf, bg="#1C2430", fg="#ffffff", selectbackground="#8AB4F8",
+        self.video_results_listbox = tk.Listbox(rf, bg="#192E3B", fg="#ffffff", selectbackground="#72E1C2",
                                                 selectforeground="#ffffff", font=("Segoe UI", 10), bd=0,
                                                 highlightthickness=0)
         sb = tk.Scrollbar(rf, orient=tk.VERTICAL, command=self.video_results_listbox.yview)
@@ -1147,17 +1158,17 @@ class IPTVPro:
         self.video_results_listbox.bind("<Double-1>", self.play_video_search_result)
         self.video_results_listbox.bind("<Return>", self.play_video_search_result)
         self.search_status = tk.Label(parent, text="Enter a search term above", font=("Segoe UI", 9), fg="#666666",
-                                      bg="#101318")
+                                      bg="#101C29")
         self.search_status.pack(pady=5)
         self.video_results = []
 
     # ---- favorites / history tabs
     def setup_saved_tab(self, parent, title, attr):
-        h = tk.Frame(parent, bg="#101318")
+        h = tk.Frame(parent, bg="#101C29")
         h.pack(fill=tk.X, pady=10)
-        tk.Label(h, text=title, font=("Segoe UI", 14, "bold"), fg="#ffffff", bg="#101318").pack(side=tk.LEFT, padx=10)
-        self.btn(h, "🗑️ Clear All", lambda: self.clear_saved(attr), fg="#8AB4F8", padx=12, pady=5).pack(side=tk.RIGHT, padx=10)
-        lb = tk.Listbox(parent, bg="#1C2430", fg="#ffffff", selectbackground="#8AB4F8", selectforeground="#ffffff",
+        tk.Label(h, text=title, font=("Segoe UI", 14, "bold"), fg="#ffffff", bg="#101C29").pack(side=tk.LEFT, padx=10)
+        self.btn(h, "🗑️ Clear All", lambda: self.clear_saved(attr), fg="#72E1C2", padx=12, pady=5).pack(side=tk.RIGHT, padx=10)
+        lb = tk.Listbox(parent, bg="#192E3B", fg="#ffffff", selectbackground="#72E1C2", selectforeground="#ffffff",
                         font=("Segoe UI", 11), bd=0, highlightthickness=0)
         sb = tk.Scrollbar(parent, orient=tk.VERTICAL, command=lb.yview)
         lb.configure(yscrollcommand=sb.set)
@@ -1899,7 +1910,7 @@ class IPTVPro:
             self.play_btn.config(text="⏸")
             self.fs_play.config(text="⏸")
             self.now_playing.config(text=f"▶ {ch['name']}", fg="#ffffff")
-            self.live_badge.config(text="", bg="#101318")
+            self.live_badge.config(text="", bg="#101C29")
             self.set_now_logo(ch)
             self.fs_title.config(text=ch["name"])
             self.show_osd(ch["name"])
@@ -1934,7 +1945,7 @@ class IPTVPro:
         self.play_btn.config(text="▶")
         self.now_playing.config(text="⏹ Stopped", fg="#A1ACBC")
         self.now_logo.config(image="")
-        self.live_badge.config(text="", bg="#101318")
+        self.live_badge.config(text="", bg="#101C29")
         self.placeholder.place(relx=0.5, rely=0.5, anchor="center")
         self.set_status("Stopped")
 
@@ -2010,7 +2021,7 @@ class IPTVPro:
                     length, t = self.player.get_length(), self.player.get_time()
                     if length > 0:
                         self.cur_is_live = False
-                        self.live_badge.config(text="", bg="#101318")
+                        self.live_badge.config(text="", bg="#101C29")
                         self.time_label.config(text=f"{fmt_time(t)} / {fmt_time(length)}")
                         if not self.seeking:
                             self.seek_bar.set(int(1000 * t / max(1, length)))
@@ -2152,7 +2163,7 @@ class IPTVPro:
 
     def update_fav_button(self):
         fav = self.current is not None and is_favorite(self.current, self.favorites)
-        self.fav_btn.config(text="★" if fav else "☆", fg="#8AB4F8" if fav else "#A1ACBC")
+        self.fav_btn.config(text="★" if fav else "☆", fg="#72E1C2" if fav else "#A1ACBC")
 
     def add_history(self, ch):
         self.history = [h for h in self.history if h.get("url") != ch.get("url")]
@@ -2259,7 +2270,7 @@ class IPTVPro:
     def toggle_link_visibility(self):
         if self.is_authenticated:
             self.is_authenticated = False
-            self.link_btn.config(text="🔒 Links Hidden", fg="#8AB4F8")
+            self.link_btn.config(text="🔒 Links Hidden", fg="#72E1C2")
             self.set_status("Links hidden")
             return
         pw = simpledialog.askstring("Private links", "Enter access code:", show="*")
@@ -2276,14 +2287,14 @@ class IPTVPro:
     def relock_links(self):
         self.is_authenticated = False
         self.links_relock_job = None
-        self.link_btn.config(text="🔒 Links Hidden", fg="#8AB4F8")
+        self.link_btn.config(text="🔒 Links Hidden", fg="#72E1C2")
 
     def show_channel_menu(self, event):
         iid = self.tree.identify_row(event.y)
         if not iid:
             return
         self.tree.selection_set(iid)
-        m = tk.Menu(self.root, tearoff=0, bg="#1C2430", fg="#ffffff")
+        m = tk.Menu(self.root, tearoff=0, bg="#192E3B", fg="#ffffff")
         m.add_command(label="▶ Play", command=self.play_selected)
         m.add_command(label="🔧 Fix broken link", command=self.fix_selected)
         m.add_command(label="🔎 Re-check this link", command=self.recheck_selected)
@@ -2359,19 +2370,16 @@ class IPTVPro:
 
 def main():
     if tk is None:
-        print("tkinter is not installed. On Windows/macOS reinstall Python from python.org; "
-              "on Linux: sudo apt install python3-tk")
-        return 1
+        raise RuntimeError("Tkinter could not load. Reinstall BANG IPTV using the complete setup.")
     if vlc is None:
-        print("python-vlc is missing: install the required package and VLC Media Player")
-        return 1
+        raise RuntimeError("VLC could not load. Reinstall BANG IPTV using the complete setup. " + (_VLC_STARTUP_ERROR or ""))
     try:  # sharp text on HiDPI Windows screens
         import ctypes
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
     except Exception:
         pass
     root = tk.Tk()
-    root.configure(bg="#101318")
+    root.configure(bg="#101C29")
     # iconphoto works from source and after PyInstaller extracts its resources.
     try:
         icon_file = resource_path("assets/iptv_icon.png")
@@ -2383,8 +2391,47 @@ def main():
     app = IPTVPro(root)
     if getattr(app, "ok", False):
         root.mainloop()
-    return 0
+        return 0
+    return 1
+
+
+def startup():
+    import traceback
+    smoke = "--smoke-test" in sys.argv
+    try:
+        if smoke:
+            expected = Path(sys.executable).resolve().parent / "vlc" / "libvlc.dll"
+            if tk is None or vlc is None or not expected.is_file() or Path(os.environ.get("PYTHON_VLC_LIB_PATH", "")).resolve() != expected:
+                raise RuntimeError("Private VLC runtime or Tk failed to load")
+            root = tk.Tk()
+            root.withdraw()
+            instance = vlc.Instance("--no-video", "--no-audio")
+            if instance is None:
+                raise RuntimeError("VLC initialization failed")
+            player = instance.media_player_new()
+            if player is None:
+                raise RuntimeError("VLC media player failed")
+            player.release()
+            instance.release()
+            root.destroy()
+            return 0
+        return main()
+    except Exception as exc:
+        detail = traceback.format_exc()
+        log = APP_DIR / "startup-error.log"
+        try:
+            APP_DIR.mkdir(parents=True, exist_ok=True)
+            log.write_text(detail, encoding="utf-8")
+        except OSError:
+            pass
+        if not smoke:
+            if sys.platform == "win32":
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(None, f"{exc}\n\nDiagnostic log: {log}", "BANG IPTV startup error", 0x10)
+            else:
+                print(detail, file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(startup())

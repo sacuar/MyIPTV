@@ -1,0 +1,107 @@
+name: Publish BANG IPTV self-contained Windows installer
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-v4-1-installer.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies and test
+        shell: pwsh
+        run: |
+          python -m pip install -r requirements-v4.txt pyinstaller
+          if ($LASTEXITCODE) { throw "Dependency installation failed" }
+          python -m py_compile bang_iptv_v4.py scripts/build_setup_art.py
+          if ($LASTEXITCODE) { throw "Compilation failed" }
+          python -m unittest discover -s tests -v
+          if ($LASTEXITCODE) { throw "Tests failed" }
+      - name: Build application and artwork
+        shell: pwsh
+        run: |
+          python scripts/build_iptv_icon.py
+          if ($LASTEXITCODE) { throw "Icon build failed" }
+          python scripts/build_setup_art.py
+          if ($LASTEXITCODE) { throw "Setup artwork failed" }
+          pyinstaller --noconfirm --clean --onedir --noupx --windowed --name BANG_IPTV --icon assets/iptv_icon.ico --add-data "assets/iptv_icon.png;assets" --hidden-import vlc --hidden-import requests --hidden-import bs4 --hidden-import PIL --hidden-import PIL.ImageTk bang_iptv_v4.py
+          if ($LASTEXITCODE) { throw "PyInstaller failed" }
+      - name: Fetch and verify official VLC runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = 'https://download.videolan.org/pub/videolan/vlc/3.0.23/win64/vlc-3.0.23-win64.zip'
+          Invoke-WebRequest $url -OutFile vlc.zip
+          $expected = ((Invoke-WebRequest "$url.sha256").Content.Trim() -split '\s+')[0]
+          if ((Get-FileHash vlc.zip -Algorithm SHA256).Hash -ne $expected) { throw "VLC checksum mismatch" }
+          Expand-Archive vlc.zip -DestinationPath vlc-extracted
+          $dll = @(Get-ChildItem vlc-extracted -Filter libvlc.dll -Recurse)
+          if ($dll.Count -ne 1) { throw "Unexpected VLC archive layout" }
+          Move-Item $dll[0].Directory.FullName dist/BANG_IPTV/vlc
+          if (!(Test-Path dist/BANG_IPTV/vlc/plugins)) { throw "VLC plugins missing" }
+      - name: Test bundled VLC and Tk before packaging
+        shell: pwsh
+        run: |
+          $env:BANG_IPTV_DIR = Join-Path $env:RUNNER_TEMP 'bang-smoke'
+          $p = Start-Process dist/BANG_IPTV/BANG_IPTV.exe -ArgumentList '--smoke-test' -PassThru
+          if (!$p.WaitForExit(45000)) { $p.Kill(); throw "Smoke test timed out" }
+          if ($p.ExitCode -ne 0) { Get-Content "$env:BANG_IPTV_DIR/startup-error.log" -ErrorAction SilentlyContinue; throw "Smoke test failed: $($p.ExitCode)" }
+      - name: Compile branded Inno Setup installer
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path $iscc)) {
+            choco install innosetup --version=6.6.1 -y --no-progress
+            if ($LASTEXITCODE) { throw "Inno Setup install failed" }
+          }
+          & $iscc installer/BANG_IPTV.iss
+          if ($LASTEXITCODE) { throw "Installer compile failed" }
+      - name: Install and test actual setup
+        shell: pwsh
+        run: |
+          $setup = (Resolve-Path release/BANG_IPTV_4.1_Beta4_Setup_x64.exe).Path
+          $dir = Join-Path $env:RUNNER_TEMP 'BANG IPTV Installed'
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dir`"" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Installer failed: $($p.ExitCode)" }
+          $env:BANG_IPTV_DIR = Join-Path $env:RUNNER_TEMP 'bang-installed-smoke'
+          $p = Start-Process "$dir/BANG_IPTV.exe" -ArgumentList '--smoke-test' -PassThru
+          if (!$p.WaitForExit(45000)) { $p.Kill(); throw "Installed smoke test timed out" }
+          if ($p.ExitCode -ne 0) { Get-Content "$env:BANG_IPTV_DIR/startup-error.log" -ErrorAction SilentlyContinue; throw "Installed smoke test failed" }
+          $u = Start-Process "$dir/unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
+          if ($u.ExitCode -ne 0) { throw "Uninstall failed" }
+      - name: Prepare checksums and upstream source
+        shell: pwsh
+        run: |
+          $url = 'https://download.videolan.org/pub/videolan/vlc/3.0.23/vlc-3.0.23.tar.xz'
+          Invoke-WebRequest $url -OutFile release/vlc-3.0.23.tar.xz
+          $expected = ((Invoke-WebRequest "$url.sha256").Content.Trim() -split '\s+')[0]
+          if ((Get-FileHash release/vlc-3.0.23.tar.xz -Algorithm SHA256).Hash -ne $expected) { throw "VLC source checksum mismatch" }
+          Get-ChildItem release -File | ForEach-Object { "$( (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() )  $($_.Name)" } | Set-Content release/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BANG-IPTV-Windows-Setup
+          path: release/*
+          if-no-files-found: error
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v4.1.0-beta.4
+          target_commitish: ${{ github.sha }}
+          name: BANG IPTV v4.1 Beta 4 - Windows installer
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true
+          files: release/*
+          body: |
+            Complete Windows x64 installer with private VLC 3.0.23, branded setup wizard, shortcuts and uninstall.
+            No separate VLC or Python installation required. Existing settings remain in LocalAppData.
+            Includes SHA256 checksums and matching upstream VLC source archive.
+            Automated installed-runtime smoke test and uninstall must pass before publishing.
+            Unsigned installer: Windows reputation warnings may still occur.
+            Previous releases are preserved. Live playback and appearance require real-PC verification.

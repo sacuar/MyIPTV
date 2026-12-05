@@ -24,6 +24,9 @@ The screenshots below show BANG IPTV running on Windows. The interface may diffe
 
 ## Download
 
+**New Windows installer (v4.1 Beta 4):** [Check the Beta 4 release page](https://github.com/sacuar/MyIPTV/releases/tag/v4.1.0-beta.4) after the [installer build](https://github.com/sacuar/MyIPTV/actions/workflows/publish-v4-1-installer.yml) succeeds. Setup includes a private VLC runtime, colourful wizard, Start menu shortcuts and uninstall. No separate VLC or Python is required. Older portable builds below still require VLC. See [VLC runtime notices](docs/VLC-RUNTIME.md).
+
+
 | Version | Download | Status |
 |---|---|---|
 | **BANG IPTV v4.1 Beta 3** | **[Download emerald-icon EXE](https://github.com/sacuar/MyIPTV/releases/download/v4.1.0-beta.3/BANG_IPTV_v4_1_emerald.exe)** | Latest beta; approved icon in EXE and app |
