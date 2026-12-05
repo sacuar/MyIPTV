@@ -39,7 +39,10 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $url = 'https://download.videolan.org/pub/videolan/vlc/3.0.23/win64/vlc-3.0.23-win64.zip'
           Invoke-WebRequest $url -OutFile vlc.zip
-          $expected = ((Invoke-WebRequest "$url.sha256").Content.Trim() -split '\s+')[0]
+          Invoke-WebRequest "$url.sha256" -OutFile vlc-checksum.txt
+          $checksumText = Get-Content vlc-checksum.txt -Raw
+          if ($checksumText -notmatch '(?i)\b[a-f0-9]{64}\b') { throw "Invalid upstream VLC SHA-256 checksum" }
+          $expected = $Matches[0]
           if ((Get-FileHash vlc.zip -Algorithm SHA256).Hash -ne $expected) { throw "VLC checksum mismatch" }
           Expand-Archive vlc.zip -DestinationPath vlc-extracted
           $dll = @(Get-ChildItem vlc-extracted -Filter libvlc.dll -Recurse)
@@ -81,7 +84,10 @@ jobs:
         run: |
           $url = 'https://download.videolan.org/pub/videolan/vlc/3.0.23/vlc-3.0.23.tar.xz'
           Invoke-WebRequest $url -OutFile release/vlc-3.0.23.tar.xz
-          $expected = ((Invoke-WebRequest "$url.sha256").Content.Trim() -split '\s+')[0]
+          Invoke-WebRequest "$url.sha256" -OutFile vlc-checksum.txt
+          $checksumText = Get-Content vlc-checksum.txt -Raw
+          if ($checksumText -notmatch '(?i)\b[a-f0-9]{64}\b') { throw "Invalid upstream VLC SHA-256 checksum" }
+          $expected = $Matches[0]
           if ((Get-FileHash release/vlc-3.0.23.tar.xz -Algorithm SHA256).Hash -ne $expected) { throw "VLC source checksum mismatch" }
           Get-ChildItem release -File | ForEach-Object { "$( (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() )  $($_.Name)" } | Set-Content release/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v4
